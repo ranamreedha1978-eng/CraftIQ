@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Clock, Cpu, Flame, ShieldAlert, ShieldCheck, Swords, X } from 'lucide-react';
-import { MODE_METADATA, QUESTION_BANK } from '../data/questions';
+import { MODE_METADATA, MODE_QUESTION_COUNTS } from '../data/questions';
 import { MODE_TIME_PROFILES, getModeProgress } from '../game/scoring';
 import type { Difficulty, PlayerProfile } from '../types/game';
 import { playClickSound, playModalCloseSound, playModalOpenSound } from '../utils/sound';
@@ -57,7 +57,7 @@ export function ModeSelectHub({ profile, muted = false, onStartMode }: ModeSelec
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 items-stretch">
         {modes.map((modeId) => {
           const meta = MODE_METADATA[modeId];
-          const totalCount = QUESTION_BANK.filter((q) => q.difficulty === modeId).length;
+          const totalCount = MODE_QUESTION_COUNTS[modeId];
           const cursor = getModeProgress(profile, modeId);
           const resumedAt = (cursor % totalCount) + 1;
           const completedInCycle = cursor % totalCount;

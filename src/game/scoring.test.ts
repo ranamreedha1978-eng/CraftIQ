@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QUESTION_BANK } from '../data/questions';
+import { buildFullQuestionBank } from '../data/questionBankBuilder';
+const QUESTION_BANK = buildFullQuestionBank();
 import {
   ACCOUNT_DELETION_GRACE_MS,
   BASE_IQ,

@@ -1,5 +1,4 @@
 import type { Difficulty, QuizQuestion } from '../types/game';
-import { buildFullQuestionBank } from './questionBankBuilder';
 
 export interface ModeMeta {
   id: Difficulty;
@@ -11,6 +10,12 @@ export interface ModeMeta {
   proceedLabel: string;
   accentColor: 'amber' | 'sky' | 'rose';
 }
+
+export const MODE_QUESTION_COUNTS: Record<Difficulty, number> = {
+  easy: 16667,
+  normal: 16667,
+  hard: 16666,
+};
 
 export const MODE_METADATA: Record<Difficulty, ModeMeta> = {
   easy: {
@@ -51,4 +56,21 @@ export const MODE_METADATA: Record<Difficulty, ModeMeta> = {
   },
 };
 
-export const QUESTION_BANK: QuizQuestion[] = buildFullQuestionBank();
+let cachedQuestionBank: QuizQuestion[] | null = null;
+let pendingQuestionBankPromise: Promise<QuizQuestion[]> | null = null;
+
+export async function loadQuestionBank(): Promise<QuizQuestion[]> {
+  if (cachedQuestionBank) return cachedQuestionBank;
+  if (!pendingQuestionBankPromise) {
+    pendingQuestionBankPromise = import('./questionBankBuilder')
+      .then((mod) => {
+        cachedQuestionBank = mod.buildFullQuestionBank();
+        return cachedQuestionBank;
+      })
+      .catch((err) => {
+        pendingQuestionBankPromise = null;
+        throw err;
+      });
+  }
+  return pendingQuestionBankPromise;
+}

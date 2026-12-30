@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+} from 'firebase/auth';
 import { BottomNav } from './components/BottomNav';
 import { GameHud } from './components/GameHud';
-import { LeaderboardView } from './components/LeaderboardView';
 import { ModeSelectHub } from './components/ModeSelectHub';
-import { ProfileEditModal } from './components/ProfileEditModal';
-import { QuizArena } from './components/QuizArena';
-import { RoundSummaryModal } from './components/RoundSummaryModal';
 import { TitleScreen } from './components/TitleScreen';
-import { WelcomePopupModal } from './components/WelcomePopupModal';
-import { QUESTION_BANK } from './data/questions';
-import { auth, googleProvider } from './firebase/config';
+import { loadQuestionBank } from './data/questions';
+import { auth, formatAuthError, googleProvider, isEmbeddedIframe } from './firebase/config';
 import {
   getDemoSeedData,
   loadOrCreatePlayerProfile,
@@ -18,6 +19,22 @@ import {
   scheduleAccountDeletion,
   subscribeToLeaderboard,
 } from './firebase/playerStore';
+
+const LeaderboardView = lazy(() =>
+  import('./components/LeaderboardView').then((m) => ({ default: m.LeaderboardView }))
+);
+const ProfileEditModal = lazy(() =>
+  import('./components/ProfileEditModal').then((m) => ({ default: m.ProfileEditModal }))
+);
+const QuizArena = lazy(() =>
+  import('./components/QuizArena').then((m) => ({ default: m.QuizArena }))
+);
+const RoundSummaryModal = lazy(() =>
+  import('./components/RoundSummaryModal').then((m) => ({ default: m.RoundSummaryModal }))
+);
+const WelcomePopupModal = lazy(() =>
+  import('./components/WelcomePopupModal').then((m) => ({ default: m.WelcomePopupModal }))
+);
 import {
   calculateAnswerOutcome,
   computeDeletionDeadlineMs,
@@ -223,17 +240,56 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
 
-  // Firebase Auth listener & real-time leaderboard subscription
+  // Prewarm the 50,000-question bank lazily in idle time once the user reaches the Hub
+  useEffect(() => {
+    if (screen !== 'hub') return;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(
+        () => {
+          loadQuestionBank().catch(() => {});
+        },
+        { timeout: 1500 }
+      );
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => {
+      loadQuestionBank().catch(() => {});
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [screen]);
+
+  // Firebase Auth listener, redirect completion, & real-time leaderboard subscription
   useEffect(() => {
     if (isAutostartDemo) return;
 
     let unsubscribeLeaderboard: (() => void) | null = null;
+    let settled = false;
 
-    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
-      if (unsubscribeLeaderboard) {
-        unsubscribeLeaderboard();
-        unsubscribeLeaderboard = null;
+    const readyGuard = window.setTimeout(() => {
+      if (!settled) {
+        setAuthReady(true);
       }
+    }, 2500);
+
+    getRedirectResult(auth).catch((err) => {
+      const msg = formatAuthError(err);
+      setAuthError(msg);
+      setIsSigningIn(false);
+    });
+
+    const unsubscribeAuth = onAuthStateChanged(
+      auth,
+      async (user) => {
+        settled = true;
+        window.clearTimeout(readyGuard);
+        if (unsubscribeLeaderboard) {
+          unsubscribeLeaderboard();
+          unsubscribeLeaderboard = null;
+        }
 
       if (!user) {
         setProfile(null);
@@ -306,18 +362,32 @@ export default function App() {
           }
         );
       } catch (err) {
-        setAuthError(
-          err instanceof Error
-            ? 'Could not load your saved progress. Please try signing in again.'
-            : 'Authentication error.'
-        );
+        let friendly = 'Could not load your saved progress. Please try signing in again.';
+        if (err instanceof Error) {
+          const text = err.message.toLowerCase();
+          if (text.includes('permission') || text.includes('missing or insufficient')) {
+            friendly =
+              'Your Google account signed in, but Firestore denied access. Please make sure your Google email is verified and rules are deployed.';
+          } else if (text.includes('offline') || text.includes('unavailable') || text.includes('network')) {
+            friendly = 'Database is currently unreachable. Please check your internet connection and try again.';
+          }
+        }
+        setAuthError(friendly);
         setScreen('title');
       } finally {
         setAuthReady(true);
       }
-    });
+      },
+      (err) => {
+        settled = true;
+        window.clearTimeout(readyGuard);
+        setAuthError(formatAuthError(err));
+        setAuthReady(true);
+      }
+    );
 
     return () => {
+      window.clearTimeout(readyGuard);
       unsubscribeAuth();
       if (unsubscribeLeaderboard) unsubscribeLeaderboard();
     };
@@ -389,12 +459,19 @@ export default function App() {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/popup-closed-by-user') {
-        setAuthError('Sign-in was cancelled before completion. Click Continue with Google to try again.');
-      } else if (code === 'auth/popup-blocked') {
-        setAuthError('Your browser blocked the Google sign-in popup. Please allow popups for this site and try again.');
+      if (
+        (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') &&
+        !isEmbeddedIframe()
+      ) {
+        setAuthError('Popup was blocked by your browser. Redirecting to Google Sign-In...');
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          setAuthError(formatAuthError(redirectErr));
+        }
       } else {
-        setAuthError('Google sign-in failed. Please try again.');
+        setAuthError(formatAuthError(err));
       }
     } finally {
       setIsSigningIn(false);
@@ -501,7 +578,7 @@ export default function App() {
   }, []);
 
   const startRound = useCallback(
-    (difficulty: Difficulty) => {
+    async (difficulty: Difficulty) => {
       const current = profileRef.current;
       if (!current) return;
       startBackgroundMusic();
@@ -513,28 +590,35 @@ export default function App() {
         document.documentElement.requestFullscreen().catch(() => {});
       }
 
-      const cursor = getModeProgress(current, difficulty);
-      const picked = selectRoundQuestionsFromCursor(
-        QUESTION_BANK,
-        difficulty,
-        cursor,
-        QUESTIONS_PER_ROUND
-      );
-      roundStatsRef.current = {
-        iqBefore: current.iqLevel,
-        correctCount: 0,
-        pointsEarned: 0,
-        bestRoundStreak: 0,
-        currentRoundStreak: 0,
-      };
-      setActiveDifficulty(difficulty);
-      setRoundQuestions(picked);
-      setQuestionIndex(0);
-      setRoundSummary(null);
-      setActiveTab('arena');
-      setScreen('playing');
+      try {
+        const bank = await loadQuestionBank();
+        const cursor = getModeProgress(current, difficulty);
+        const picked = selectRoundQuestionsFromCursor(
+          bank,
+          difficulty,
+          cursor,
+          QUESTIONS_PER_ROUND
+        );
+        roundStatsRef.current = {
+          iqBefore: current.iqLevel,
+          correctCount: 0,
+          pointsEarned: 0,
+          bestRoundStreak: 0,
+          currentRoundStreak: 0,
+        };
+        setActiveDifficulty(difficulty);
+        setRoundQuestions(picked);
+        setQuestionIndex(0);
+        setRoundSummary(null);
+        setActiveTab('arena');
+        setScreen('playing');
+      } catch {
+        exitNativeFullscreen();
+        setRoundExitNotice('Could not load questions right now. Please check your connection and try again.');
+        setScreen('hub');
+      }
     },
-    [muted]
+    [muted, exitNativeFullscreen]
   );
 
   const handleForceExitAfterTimeout = useCallback(
@@ -740,60 +824,72 @@ export default function App() {
       )}
 
       <main className="flex-1 pb-20">
-        {activeTab === 'leaderboard' ? (
-          <LeaderboardView
-            entries={
-              leaderboard.length > 0
-                ? leaderboard
-                : [
-                    {
-                      uid: profile.uid,
-                      displayName: profile.displayName,
-                      photoURL: profile.photoURL,
-                      iqLevel: profile.iqLevel,
-                      points: profile.points,
-                      totalAnswered: profile.totalAnswered,
-                      hardCorrect: profile.hardCorrect,
-                      bestStreak: profile.bestStreak,
-                      rankTitle: getIqRankTitle(profile.iqLevel),
-                    },
-                  ]
-            }
-            profile={profile}
-            loading={leaderboardLoading}
-            error={leaderboardError}
-          />
-        ) : screen === 'playing' ? (
-          <QuizArena
-            difficulty={activeDifficulty}
-            questions={roundQuestions}
-            currentIndex={questionIndex}
-            currentStreak={profile.currentStreak}
-            audioSettings={audioSettings}
-            onChangeAudioSettings={handleChangeAudioSettings}
-            onQuestionPresented={handleQuestionPresented}
-            onSubmitAnswer={handleSubmitAnswer}
-            onNextQuestion={handleNextQuestion}
-            onForceExitAfterTimeout={handleForceExitAfterTimeout}
-          />
-        ) : screen === 'gameover' && roundSummary ? (
-          <RoundSummaryModal
-            summary={roundSummary}
-            playerRank={playerRank}
-            totalPoints={profile.points}
-            onPlayAgain={() => startRound(activeDifficulty)}
-            onChooseMode={() => {
-              playClickSound(muted);
-              setScreen('hub');
-            }}
-            onOpenLeaderboard={() => {
-              playClickSound(muted);
-              setActiveTab('leaderboard');
-            }}
-          />
-        ) : (
-          <ModeSelectHub profile={profile} muted={muted} onStartMode={startRound} />
-        )}
+        <Suspense
+          fallback={
+            <div className="max-w-5xl mx-auto px-4 py-12 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+              Loading...
+            </div>
+          }
+        >
+          {activeTab === 'leaderboard' ? (
+            <LeaderboardView
+              entries={
+                leaderboard.length > 0
+                  ? leaderboard
+                  : [
+                      {
+                        uid: profile.uid,
+                        displayName: profile.displayName,
+                        photoURL: profile.photoURL,
+                        iqLevel: profile.iqLevel,
+                        points: profile.points,
+                        totalAnswered: profile.totalAnswered,
+                        hardCorrect: profile.hardCorrect,
+                        bestStreak: profile.bestStreak,
+                        rankTitle: getIqRankTitle(profile.iqLevel),
+                      },
+                    ]
+              }
+              profile={profile}
+              loading={leaderboardLoading}
+              error={leaderboardError}
+            />
+          ) : screen === 'playing' ? (
+            <QuizArena
+              difficulty={activeDifficulty}
+              questions={roundQuestions}
+              currentIndex={questionIndex}
+              currentStreak={profile.currentStreak}
+              audioSettings={audioSettings}
+              onChangeAudioSettings={handleChangeAudioSettings}
+              onQuestionPresented={handleQuestionPresented}
+              onSubmitAnswer={handleSubmitAnswer}
+              onNextQuestion={handleNextQuestion}
+              onForceExitAfterTimeout={handleForceExitAfterTimeout}
+            />
+          ) : screen === 'gameover' && roundSummary ? (
+            <RoundSummaryModal
+              summary={roundSummary}
+              playerRank={playerRank}
+              totalPoints={profile.points}
+              onPlayAgain={() => void startRound(activeDifficulty)}
+              onChooseMode={() => {
+                playClickSound(muted);
+                setScreen('hub');
+              }}
+              onOpenLeaderboard={() => {
+                playClickSound(muted);
+                setActiveTab('leaderboard');
+              }}
+            />
+          ) : (
+            <ModeSelectHub
+              profile={profile}
+              muted={muted}
+              onStartMode={(d) => void startRound(d)}
+            />
+          )}
+        </Suspense>
       </main>
 
       <BottomNav
@@ -807,22 +903,28 @@ export default function App() {
         }}
       />
 
-      <ProfileEditModal
-        isOpen={profileModalOpen}
-        muted={muted}
-        currentName={profile.displayName}
-        currentPhotoURL={profile.photoURL}
-        googlePhotoURL={googlePhotoURL}
-        onClose={() => setProfileModalOpen(false)}
-        onSave={handleSaveIdentity}
-        onDeleteAccount={handleDeleteAccount}
-      />
+      <Suspense fallback={null}>
+        {profileModalOpen && (
+          <ProfileEditModal
+            isOpen={profileModalOpen}
+            muted={muted}
+            currentName={profile.displayName}
+            currentPhotoURL={profile.photoURL}
+            googlePhotoURL={googlePhotoURL}
+            onClose={() => setProfileModalOpen(false)}
+            onSave={handleSaveIdentity}
+            onDeleteAccount={handleDeleteAccount}
+          />
+        )}
 
-      <WelcomePopupModal
-        isOpen={welcomePopupOpen}
-        playerName={profile.displayName}
-        onClose={handleCloseWelcomePopup}
-      />
+        {welcomePopupOpen && (
+          <WelcomePopupModal
+            isOpen={welcomePopupOpen}
+            playerName={profile.displayName}
+            onClose={handleCloseWelcomePopup}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

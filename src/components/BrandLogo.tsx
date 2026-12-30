@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import brandLogoImg from '../assets/images/craftiq_brand_logo_1797412118049.jpg';
+import brandLogoImg from '../assets/images/craft_iq_cartoon_voxel_logo_1798626718001.jpg';
 
 interface BrandLogoProps {
   sizeClass?: string;
@@ -11,32 +11,30 @@ export function BrandLogo({ sizeClass = 'w-10 h-10', className = '' }: BrandLogo
 
   if (failed) {
     return (
-      <svg
-        viewBox="0 0 52 52"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-label="CraftIQ Emblem"
-        className={`${sizeClass} shrink-0 rounded-xl border border-emerald-500/40 bg-[#14181D] ${className}`}
+      <div
+        aria-label="CraftIQ"
+        className={`${sizeClass} shrink-0 rounded-xl border border-sky-400/35 bg-[#0B101A] flex flex-col items-center justify-center leading-none select-none shadow-lg shadow-black/40 ${className}`}
       >
-        <rect x="2" y="2" width="48" height="48" rx="10" fill="#171B20" stroke="#334155" strokeWidth="2" />
-        <polygon points="26,9 40,18 40,34 26,43 12,34 12,18" fill="#064E3B" stroke="#10B981" strokeWidth="2" />
-        <polygon points="26,9 40,18 26,25 12,18" fill="#34D399" fillOpacity="0.85" />
-        <polygon points="26,25 40,18 40,34 26,43" fill="#059669" fillOpacity="0.9" />
-        <circle cx="38" cy="14" r="3.5" fill="#EF4444" stroke="#0F1215" strokeWidth="1.5" />
-      </svg>
+        <span className="text-[0.3em] font-extrabold tracking-[0.12em] text-stone-200 uppercase">
+          Craft
+        </span>
+        <span className="text-[0.52em] font-black tracking-tight bg-gradient-to-b from-sky-400 to-amber-400 bg-clip-text text-transparent">
+          IQ
+        </span>
+      </div>
     );
   }
 
   return (
     <div
-      className={`${sizeClass} shrink-0 rounded-xl overflow-hidden border border-emerald-500/40 bg-[#0F1215] shadow-md shadow-emerald-950/30 ring-1 ring-white/10 ${className}`}
+      className={`${sizeClass} shrink-0 rounded-xl overflow-hidden border border-sky-400/35 bg-[#0B101A] shadow-lg shadow-black/45 ring-1 ring-white/10 ${className}`}
     >
       <img
         src={brandLogoImg}
         alt="CraftIQ Brand Logo"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className="w-full h-full object-cover"
+        className="w-full h-full object-cover scale-[1.06]"
       />
     </div>
   );
