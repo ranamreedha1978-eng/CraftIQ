@@ -1,0 +1,167 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Private persistent player profile and progress tied to a user's Google account.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "iqLevel": {
+          "type": "number"
+        },
+        "points": {
+          "type": "number"
+        },
+        "totalAnswered": {
+          "type": "number"
+        },
+        "easyCorrect": {
+          "type": "number"
+        },
+        "normalCorrect": {
+          "type": "number"
+        },
+        "hardCorrect": {
+          "type": "number"
+        },
+        "easyProgress": {
+          "type": "number"
+        },
+        "normalProgress": {
+          "type": "number"
+        },
+        "hardProgress": {
+          "type": "number"
+        },
+        "currentStreak": {
+          "type": "number"
+        },
+        "bestStreak": {
+          "type": "number"
+        },
+        "answeredIds": {
+          "type": "array"
+        },
+        "scheduledDeletionAt": {
+          "type": "number",
+          "description": "Epoch milliseconds when scheduled account deletion becomes permanent (0 when active)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoURL",
+        "iqLevel",
+        "points",
+        "totalAnswered",
+        "easyCorrect",
+        "normalCorrect",
+        "hardCorrect",
+        "easyProgress",
+        "normalProgress",
+        "hardProgress",
+        "currentStreak",
+        "bestStreak",
+        "answeredIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public leaderboard ranking entry without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "iqLevel": {
+          "type": "number"
+        },
+        "points": {
+          "type": "number"
+        },
+        "totalAnswered": {
+          "type": "number"
+        },
+        "hardCorrect": {
+          "type": "number"
+        },
+        "bestStreak": {
+          "type": "number"
+        },
+        "rankTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "photoURL",
+        "iqLevel",
+        "points",
+        "totalAnswered",
+        "hardCorrect",
+        "bestStreak",
+        "rankTitle",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Private player progress and email stored per authenticated Google UID."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Publicly readable leaderboard ranking rows without PII."
+    }
+  }
+}

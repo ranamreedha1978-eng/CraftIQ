@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CraftIQ — Minecraft Knowledge & Redstone Arena</title>
+    <link rel="icon" type="image/jpeg" href="/src/assets/images/craftiq_brand_logo_1797412118049.jpg" />
+    <meta
+      name="description"
+      content="Test your Minecraft mastery across Easy, Normal, and Hard modes (50,000 verified questions), track your time-based IQ Level and Points, and climb the global leaderboard."
+    />
+    <meta property="og:title" content="CraftIQ — Minecraft Knowledge & Redstone Arena" />
+    <meta
+      property="og:description"
+      content="Test your Minecraft mastery across Easy, Normal, and Hard modes (50,000 verified questions), track your time-based IQ Level and Points, and climb the global leaderboard."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('craftiq_theme');
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#F1F5F9] dark:bg-[#0F1215] text-slate-900 dark:text-[#F1F5F9] antialiased selection:bg-emerald-500/30 selection:text-emerald-700 dark:selection:text-emerald-200 transition-colors">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

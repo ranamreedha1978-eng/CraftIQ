@@ -1,0 +1,8 @@
+{
+  "name": "CraftIQ — Minecraft Knowledge & Redstone Arena",
+  "description": "Test your Minecraft mastery and Redstone engineering IQ across Easy, Normal, and Hard modes, track your IQ Level and Points, and climb the global leaderboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
